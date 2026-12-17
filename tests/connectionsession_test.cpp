@@ -42,6 +42,11 @@ public:
     {
         emit askSudoPass();
     }
+
+    void requestTotpCode(bool showSkipSecondaryAuthOption)
+    {
+        emit totpCode(showSkipSecondaryAuthOption);
+    }
 };
 
 bool delegatesProcessLifecycleThroughPort()
@@ -158,6 +163,31 @@ bool cancelledInteractiveInputSubmitsNewlineBeforeStopping()
     }
     return true;
 }
+
+bool relaysTotpPromptsWithTheirSkipOption()
+{
+    auto *coreProcess = new FakeCoreProcess();
+    ConnectionSession session(coreProcess);
+    ConnectionProfile profile;
+    QList<bool> relayedOptions;
+
+    QObject::connect(
+        &session,
+        &ConnectionSession::totpCode,
+        [&](bool showSkipSecondaryAuthOption) { relayedOptions.append(showSkipSecondaryAuthOption); }
+    );
+
+    session.start(profile, {});
+    coreProcess->requestTotpCode(false);
+    coreProcess->requestTotpCode(true);
+
+    if (relayedOptions != QList<bool>{false, true})
+    {
+        qCritical() << "TOTP prompts were not relayed with their skip secondary auth option";
+        return false;
+    }
+    return true;
+}
 }
 
 int main(int argc, char *argv[])
@@ -166,5 +196,6 @@ int main(int argc, char *argv[])
     return delegatesProcessLifecycleThroughPort()
         && distinguishesInterruptedConnectionFromStartupFailure()
         && emptySudoPasswordStopsTheSession()
-        && cancelledInteractiveInputSubmitsNewlineBeforeStopping() ? 0 : 1;
+        && cancelledInteractiveInputSubmitsNewlineBeforeStopping()
+        && relaysTotpPromptsWithTheirSkipOption() ? 0 : 1;
 }

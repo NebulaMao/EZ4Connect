@@ -29,7 +29,7 @@ signals:
     void outputRead(const QString &output);
     void graphCaptcha(const QString &graphFile);
     void smsCode(bool showSkipSecondaryAuthOption);
-    void totpCode();
+    void totpCode(bool showSkipSecondaryAuthOption);
     void randCode();
     void radiusCode(bool showSkipSecondaryAuthOption);
     void ssoAuth();

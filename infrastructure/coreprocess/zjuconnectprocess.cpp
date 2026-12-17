@@ -99,7 +99,10 @@ void ZjuConnectProcess::processOutputLines(const QList<QByteArray> &lines)
             emit smsCode(false);
             break;
         case CoreOutputEvent::TotpCode:
-            emit totpCode();
+            emit totpCode(false);
+            break;
+        case CoreOutputEvent::TotpCodeWithSkipOption:
+            emit totpCode(true);
             break;
         case CoreOutputEvent::RandCode:
             emit randCode();

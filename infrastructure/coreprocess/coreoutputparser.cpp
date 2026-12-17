@@ -22,6 +22,12 @@ CoreOutputEvent CoreOutputParser::parse(const QString &output)
     {
         return CoreOutputEvent::TotpCode;
     }
+    // aTrust 在密码认证后要求 TOTP 时输出此提示并等待用户输入（未配置 TOTP 密钥时）。
+    // 与 RADIUS 相同，输入以 “$” 开头表示跳过二次认证。
+    if (output.contains("Please enter the TOTP token:"))
+    {
+        return CoreOutputEvent::TotpCodeWithSkipOption;
+    }
     if (output.contains("Please enter rand code:"))
     {
         return CoreOutputEvent::RandCode;
@@ -105,6 +111,7 @@ bool CoreOutputParser::hasInteractivePrompt(const QByteArray &output)
            || output.contains("Please enter the SMS verification code: ")
            || output.contains("Please enter your SMS code:")
            || output.contains("Please enter your TOTP code:")
+           || output.contains("Please enter the TOTP token:")
            || output.contains("Please enter rand code:")
            || output.contains("Please enter the RADIUS token:")
            || output.contains("Please enter the callback url:");

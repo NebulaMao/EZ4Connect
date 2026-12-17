@@ -32,7 +32,7 @@ public:
     void requestSudoPassword();
     void requestGraphCaptcha(const QString &graphFile);
     void requestSmsCode(bool showSkipSecondaryAuthOption);
-    void requestTotpCode();
+    void requestTotpCode(bool showSkipSecondaryAuthOption);
     void requestRadiusCode(bool showSkipSecondaryAuthOption);
     void requestSsoLogin();
 

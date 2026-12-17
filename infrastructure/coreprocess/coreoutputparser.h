@@ -12,6 +12,7 @@ enum class CoreOutputEvent
     SmsCodeWithSkipOption,
     SmsCode,
     TotpCode,
+    TotpCodeWithSkipOption,
     RandCode,
     RadiusCodeWithSkipOption,
     SsoCallback,

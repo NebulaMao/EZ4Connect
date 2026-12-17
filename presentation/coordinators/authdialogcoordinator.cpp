@@ -5,7 +5,6 @@
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QHBoxLayout>
-#include <QInputDialog>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
@@ -18,6 +17,59 @@
 #include "presentation/dialogs/loginwindow/loginwindow.h"
 #include "presentation/dialogs/ssologinwebview/ssologinwebview.h"
 #include "presentation/dialogs/sudowindow/sudowindow.h"
+
+namespace
+{
+struct AuthCodeInput
+{
+    bool accepted = false;
+    QByteArray input;
+};
+
+// aTrust 二次认证的验证码输入框。勾选“跳过”时在输入前加 “$”，这是核心约定的跳过标记。
+AuthCodeInput requestAuthCodeInput(
+    QWidget *parentWidget,
+    const QString &title,
+    const QString &prompt,
+    bool showSkipSecondaryAuthOption
+)
+{
+    QDialog dialog(parentWidget);
+    dialog.setWindowTitle(title);
+
+    auto *layout = new QVBoxLayout(&dialog);
+    layout->addWidget(new QLabel(prompt, &dialog));
+
+    auto *codeEdit = new QLineEdit(&dialog);
+    layout->addWidget(codeEdit);
+
+    auto *skipCheckBox = new QCheckBox("跳过以后的二次认证", &dialog);
+    skipCheckBox->setVisible(showSkipSecondaryAuthOption);
+    layout->addWidget(skipCheckBox);
+
+    auto *buttonBox = new QDialogButtonBox(
+        QDialogButtonBox::Ok | QDialogButtonBox::Cancel,
+        &dialog
+    );
+    QObject::connect(buttonBox, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    QObject::connect(buttonBox, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    layout->addWidget(buttonBox);
+
+    AuthCodeInput result;
+    result.accepted = dialog.exec() == QDialog::Accepted;
+    if (!result.accepted)
+    {
+        return result;
+    }
+
+    result.input = codeEdit->text().toLocal8Bit();
+    if (showSkipSecondaryAuthOption && skipCheckBox->isChecked())
+    {
+        result.input.prepend('$');
+    }
+    return result;
+}
+}
 
 AuthDialogCoordinator::AuthDialogCoordinator(
     QWidget *parentWidget,
@@ -237,59 +289,34 @@ void AuthDialogCoordinator::requestRadiusCode(bool showSkipSecondaryAuthOption)
 {
     qInfo().noquote() << "需要 RADIUS 动态口令（短信验证码）";
 
-    QDialog dialog(parentWidget);
-    dialog.setWindowTitle("RADIUS 动态口令");
-
-    auto *layout = new QVBoxLayout(&dialog);
-    layout->addWidget(new QLabel("请输入收到的短信验证码（RADIUS token）：", &dialog));
-
-    auto *codeEdit = new QLineEdit(&dialog);
-    layout->addWidget(codeEdit);
-
-    auto *skipCheckBox = new QCheckBox("跳过以后的二次认证", &dialog);
-    skipCheckBox->setVisible(showSkipSecondaryAuthOption);
-    layout->addWidget(skipCheckBox);
-
-    auto *buttonBox = new QDialogButtonBox(
-        QDialogButtonBox::Ok | QDialogButtonBox::Cancel,
-        &dialog
+    const AuthCodeInput result = requestAuthCodeInput(
+        parentWidget,
+        "RADIUS 动态口令",
+        "请输入收到的短信验证码（RADIUS token）：",
+        showSkipSecondaryAuthOption
     );
-    connect(buttonBox, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
-    connect(buttonBox, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-    layout->addWidget(buttonBox);
-
-    const bool accepted = dialog.exec() == QDialog::Accepted;
-    if (!accepted)
+    if (!result.accepted)
     {
         qInfo().noquote() << "RADIUS 动态口令输入已取消";
         emit interactiveInputCancelled();
         return;
     }
 
-    QByteArray input;
-    input = codeEdit->text().toLocal8Bit();
-    if (showSkipSecondaryAuthOption && skipCheckBox->isChecked())
-    {
-        input.prepend('$');
-    }
-
     qInfo().noquote() << "RADIUS 动态口令已提交";
-    emit interactiveInputSubmitted(input + "\n");
+    emit interactiveInputSubmitted(result.input + "\n");
 }
 
-void AuthDialogCoordinator::requestTotpCode()
+void AuthDialogCoordinator::requestTotpCode(bool showSkipSecondaryAuthOption)
 {
     qInfo().noquote() << "需要 TOTP 验证码";
-    bool accepted = false;
-    const QString totp = QInputDialog::getText(
+
+    const AuthCodeInput result = requestAuthCodeInput(
         parentWidget,
         "TOTP 验证码",
         "请输入 TOTP 验证码：",
-        QLineEdit::Normal,
-        "",
-        &accepted
+        showSkipSecondaryAuthOption
     );
-    if (!accepted)
+    if (!result.accepted)
     {
         qInfo().noquote() << "TOTP 验证码输入已取消";
         emit interactiveInputCancelled();
@@ -297,7 +324,7 @@ void AuthDialogCoordinator::requestTotpCode()
     }
 
     qInfo().noquote() << "TOTP 验证码已提交";
-    emit interactiveInputSubmitted(totp.toLocal8Bit() + "\n");
+    emit interactiveInputSubmitted(result.input + "\n");
 }
 
 void AuthDialogCoordinator::requestSsoLogin()
